@@ -42,12 +42,15 @@ Entered by hand: the Lyft rate cards for Nov 2026 (Silicon Valley from a Lyft dr
 |---|---|---|
 | `airport_workers_by_tract.csv` | how many of each airport's 2023 LODES workers live in each home tract | `src/lodes.py`, `src/spatial.py` |
 | `tract_centroids.gpkg`, `tract_centroids_4326.gpkg` | one population-weighted center point per tract, in EPSG:32610 and in lon/lat | `src/spatial.py` |
-| `transit_earliest_arrival.csv` | for each tract and airport, the earliest transit arrival when leaving home at 2 am, on a Wednesday and a Sunday; blank if nothing arrives by 9 am | `src/transit.py` |
+| `transit_feasible_3h.csv` | for each tract, airport, day and shift start (4, 5, 6, 8 am, plus 9 am as the latest arrival tracked), the transit minutes when the trip leaves 3 hours before the shift at the earliest; blank if no trip of 3 hours or less makes the shift | `src/transit.py` |
+| `transit_earliest_arrival_3h.csv` | for each tract, airport and day, the earliest arrival across those shift-timed trips; blank if no 3 hour trip arrives by 9 am. Used by every arrival figure | `src/transit.py` |
 | `transit_trip_times.csv` | for each tract and airport, the median transit trip time for departures between 4 and 5 am and between 7 and 8 am | `src/transit.py` |
 | `drive_times.csv` | for each tract and airport, free-flow drive minutes, route miles, the bridge toll paid and which bridges the route crosses | `src/network.py` |
 | `transit_vs_drive.csv` | the transit and drive minutes above side by side, for the comparison charts | `data_processing.ipynb` |
 | `quoted_fares.csv` | the 120 tracts sampled for Lyft app quotes, w/ the price columns still blank | `src/fares.py` |
 | `bay_area_drive.graphml` | the 9-county drive network (git LFS, 830 MB) | locally via CLI |
 | `outputs/cleaning_log.csv` | rows before and after every filter in the pipeline, w/ the reason | `src/config.py` |
+| `outputs/maps/earliest_arrival.html` | one page w/ airport and day buttons that switches between the six maps below | `visualizations.ipynb` |
+| `outputs/maps/earliest_arrival_<airport>_<day>.html` | interactive map per airport and day: tracts raised by the airport's workers, colored by the earliest transit arrival with a trip of 3 hours or less | `visualizations.ipynb` |
 | `outputs/transit_reach_within_minutes.csv` | share of tracts and workers w/ a transit trip of at most 30, 60 or 90 minutes, by airport and departure window | `visualizations.ipynb` |
 | `511_gtfs_overnight.zip` | the 511 feed w/ the night before's after-midnight trips copied onto each day (git-ignored, rebuilt each run) | `src/transit.py` |

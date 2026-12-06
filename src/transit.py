@@ -10,7 +10,7 @@ import pandas as pd
 import r5py
 import requests
 
-from src.config import CRS, FIRST_DEPARTURE_HOUR, LAST_ARRIVAL_HOUR, PROCESSED_DIR, RAW_DIR, SERVICE_DATE, SUNDAY_DATE, log_step
+from src.config import CRS, LAST_ARRIVAL_HOUR, MAX_TRIP_HOURS, PROCESSED_DIR, RAW_DIR, SERVICE_DATE, SHIFT_HOURS, SUNDAY_DATE, log_step
 
 warnings.filterwarnings("ignore", message="The provided departure time window is below 5 minutes")
 warnings.filterwarnings("ignore", message="R5 reported the following issues with GTFS file")
@@ -173,25 +173,32 @@ def transit_trip_times(network, centroids, stops):
     return times
 
 
-def earliest_arrival(network, centroids, stops):
-    """earliest transit arrival at each airport for every tract, on the weekday and the sunday."""
-    path = f"{PROCESSED_DIR}/transit_earliest_arrival.csv"
+def feasible_within_3h(network, centroids, stops, shifts=tuple(SHIFT_HOURS) + (LAST_ARRIVAL_HOUR,)):
+    """for each shift start (and 9 am, the latest arrival we track), transit minutes when the whole trip is at most 3 h"""
+    path = f"{PROCESSED_DIR}/transit_feasible_3h.csv"
     if os.path.exists(path):
-        first = pd.read_csv(path, dtype={"GEOID": str})
-    else:
-        results = []
-        for day in [SERVICE_DATE, SUNDAY_DATE]:
-            start = datetime.datetime.fromisoformat(day) + datetime.timedelta(hours=FIRST_DEPARTURE_HOUR)
-            times = transit_times(network, centroids, stops, start, max_time=datetime.timedelta(hours=LAST_ARRIVAL_HOUR - FIRST_DEPARTURE_HOUR))
-            times["day"] = day
+        return pd.read_csv(path, dtype={"GEOID": str})
+    results = []
+    for day in [SERVICE_DATE, SUNDAY_DATE]:
+        for shift in shifts:
+            # leave 3 h before the shift and only count trips that arrive by the shift
+            start = datetime.datetime.fromisoformat(day) + datetime.timedelta(hours=shift - MAX_TRIP_HOURS)
+            times = transit_times(network, centroids, stops, start, max_time=datetime.timedelta(hours=MAX_TRIP_HOURS))
+            times["day"], times["shift_hour"] = day, shift
             results.append(times)
-        first = pd.concat(results)
+    # blank transit_min means no trip of 3 h or less makes the shift
+    feasible = pd.concat(results)
+    feasible.to_csv(path, index=False)
+    return feasible
 
-        # in minutes after midnight (e.g. 5 am = 300); blank means none by 9 am
-        first["arrival_min"] = FIRST_DEPARTURE_HOUR * 60 + first.pop("transit_min")
-        first["arrival"] = (first["arrival_min"] // 60).map("{:02.0f}".format, na_action="ignore") + ":" + (first["arrival_min"] % 60).map("{:02.0f}".format, na_action="ignore")
-        first.to_csv(path, index=False)
 
-    # tracts w no trip stay in as blanks, so they're counted rather than dropped
-    log_step("transit", "reaches airport by 9 am", len(first), first["arrival_min"].notna().sum(), "no transit trip leaving at 2 am reaches the airport by 9 am")
+def earliest_arrival_3h(feasible):
+    """earliest arrival at each airport across the shift-timed departures, counting only trips of 3 h or less; the shift classes (by 4, 5, 6, 8, 9 am) are precise"""
+    arrivals = feasible.assign(arrival_min=(feasible["shift_hour"] - MAX_TRIP_HOURS) * 60 + feasible["transit_min"])
+    # keep the earliest-arriving trip and how long it takes; a tract w/ no trip keeps blanks
+    first = arrivals.sort_values("arrival_min").drop_duplicates(["GEOID", "code", "day"]).sort_values(["GEOID", "code", "day"])[["GEOID", "code", "day", "arrival_min", "transit_min"]]
+    # hh:mm for tooltips; blank means no 3 h trip arrives by 9 am
+    first["arrival"] = (first["arrival_min"] // 60).map("{:02.0f}".format, na_action="ignore") + ":" + (first["arrival_min"] % 60).map("{:02.0f}".format, na_action="ignore")
+    log_step("transit", "reaches airport by 9 am w/ a 3 h trip", len(first), first["arrival_min"].notna().sum(), "no transit trip of 3 h or less reaches the airport by 9 am")
+    first.to_csv(f"{PROCESSED_DIR}/transit_earliest_arrival_3h.csv", index=False)
     return first

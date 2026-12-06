@@ -1,0 +1,17 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Earliest transit arrival at Bay Area airports</title>
+<style>body{margin:0;font:14px 'Avenir Next LT Pro','Avenir Next',Avenir,-apple-system,Helvetica,Arial,sans-serif} nav{display:flex;gap:8px;align-items:center;padding:8px 16px;border-bottom:1px solid #ddd} nav b{margin:0 4px 0 12px}
+button{padding:5px 12px;border:1px solid #bbb;border-radius:4px;background:#fff;cursor:pointer;font:inherit} button.on{background:#1d5fa3;color:#fff;border-color:#1d5fa3}
+iframe{display:none;width:100%;height:calc(100vh - 46px);border:0} iframe.on{display:block}</style></head><body>
+<nav><b>Airport</b><button data-airport="SFO">SFO</button><button data-airport="OAK">OAK</button><button data-airport="SJC">SJC</button><b>Day</b><button data-day="Wednesday">Wednesday</button><button data-day="Sunday">Sunday</button></nav><iframe id="SFO-Wednesday" data-src="earliest_arrival_SFO_wed.html"></iframe><iframe id="SFO-Sunday" data-src="earliest_arrival_SFO_sun.html"></iframe><iframe id="OAK-Wednesday" data-src="earliest_arrival_OAK_wed.html"></iframe><iframe id="OAK-Sunday" data-src="earliest_arrival_OAK_sun.html"></iframe><iframe id="SJC-Wednesday" data-src="earliest_arrival_SJC_wed.html"></iframe><iframe id="SJC-Sunday" data-src="earliest_arrival_SJC_sun.html"></iframe>
+<script>
+const pick = {airport: "SFO", day: "Wednesday"};
+function show() {
+  document.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.airport === pick.airport || b.dataset.day === pick.day));
+  document.querySelectorAll("iframe").forEach(f => f.classList.remove("on"));
+  const frame = document.getElementById(pick.airport + "-" + pick.day);
+  if (!frame.src) frame.src = frame.dataset.src;
+  frame.classList.add("on");
+}
+document.querySelectorAll("button").forEach(b => b.onclick = () => { Object.assign(pick, b.dataset); show(); });
+show();
+</script></body></html>
