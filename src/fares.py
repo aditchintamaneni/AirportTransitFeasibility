@@ -16,6 +16,12 @@ RATE_CARDS = {
 }
 SANTA_CLARA = "085"
 
+# average on-road fuel economy of the US light-duty fleet, 2020 (latest year), BTS Pocket Guide to Transportation / National Transportation Statistics table 4-23;
+# the fleet on the road, not EPA's new-vehicle rating, since workers drive the cars they already own
+MPG = 22.9
+# regular gas, $ per gallon: our assumption, close to the Bay Area's late 2026 price (AAA had San Francisco at $5.49 on Dec 3, 2026); no public source prices gas by tract
+GAS_PRICE = 5.00
+
 QUOTES_PATH = f"{PROCESSED_DIR}/quoted_fares.csv"
 
 
@@ -30,6 +36,14 @@ def rate_card_fare(routes):
     routes["service_fee"] = card["service_fee"]
     routes["airport_fee"] = routes["code"].map(AIRPORT_FEES)
     routes["rate_card_fare"] = routes[["ride_charge", "service_fee", "airport_fee", "toll"]].sum(axis=1)
+    return routes
+
+
+def drive_cost(routes):
+    """what driving your own car costs out of pocket: gas for the route at the fleet's average mpg, plus bridge tolls; employee parking assumed free, wear and insurance left out"""
+    routes = routes.copy()
+    routes["gas"] = routes["miles"] / MPG * GAS_PRICE
+    routes["drive_cost"] = routes[["gas", "toll"]].sum(axis=1)
     return routes
 
 

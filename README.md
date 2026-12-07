@@ -11,7 +11,7 @@ pip install -r requirements.txt
 jupyter notebook visualizations.ipynb   # we ran all our analysis in VSCode
 ```
 
-To run our entire process end-to-end (LODES airport workers -> airport stops -> transit times w/ r5py -> drive times w/ osmnx -> rideshare fares -> cleaning log):
+To run our entire process end-to-end (LODES airport workers -> airport stops -> transit times w/ r5py -> drive times w/ osmnx -> rideshare fares -> generalized cost -> cleaning log):
 
 ```bash
 export KEY_511=your_token              # get one at https://511.org/open-data/token
@@ -32,9 +32,10 @@ Before running it, download the Geofabrik extract to `data/raw/norcal-latest.osm
 | Airport polygons | [TIGER 2020 area landmarks](https://www2.census.gov/geo/tiger/TIGER2020/AREALM/tl_2020_06_arealm.zip) (auto, filtered to SFO, OAK, SJC) | `data/raw/ca_landmarks_2020.zip` |
 | Transit schedules, every Bay Area agency | [511 regional GTFS](https://511.org/open-data/transit) (auto w/ a free API token) | `data/raw/511_regional_gtfs.zip` |
 | Streets, for walking to stops | [Geofabrik Northern California](https://download.geofabrik.de/north-america/us/california/norcal.html) OSM extract (manual) | `data/raw/norcal-latest.osm.pbf` |
+| Median household income by tract, 2023 | [ACS 5-year B19013](https://api.census.gov/data/2023/acs/acs5) via the Census API (auto) | `data/raw/acs_median_income_2023.csv` |
 | Drive network | the extract above clipped to the 9 counties w/ `osmium extract`, loaded w/ `ox.graph_from_xml` (built once in the terminal) | `data/processed/bay_area_drive.graphml` (git LFS) |
 
-Entered by hand: the Lyft rate cards for Nov 2026 (Silicon Valley from a Lyft driver's app, San Francisco from [getridewise.com](https://getridewise.com/us/california/san-francisco)) and the airport rideshare fees (SFO, OAK, SJC FY 2026/27 schedules) into `src/fares.py`, and the 2026 bridge tolls into `src/network.py`.
+Entered by hand: the Lyft rate cards for Nov 2026 (Silicon Valley from a Lyft driver's app, San Francisco from [getridewise.com](https://getridewise.com/us/california/san-francisco)) and the airport rideshare fees (SFO, OAK, SJC FY 2026/27 schedules) into `src/fares.py`, the 2026 bridge tolls into `src/network.py`, and the fleet fuel economy (BTS, 22.9 mpg) and our \$5.00/gallon gas price into `src/fares.py`.
 
 ## Data description (processed data)
 
@@ -49,8 +50,11 @@ Entered by hand: the Lyft rate cards for Nov 2026 (Silicon Valley from a Lyft dr
 | `transit_vs_drive.csv` | the transit and drive minutes above side by side, for the comparison charts | `data_processing.ipynb` |
 | `quoted_fares.csv` | the 120 tracts sampled for Lyft app quotes, w/ the price columns still blank | `src/fares.py` |
 | `bay_area_drive.graphml` | the 9-county drive network (git LFS, 830 MB) | locally via CLI |
+| `transit_fares.csv` | for each tract, airport, day and departure hour (1, 2, 3, 5, 6 am): the fastest timetable route of 3 h or less, its legs, and its adult Clipper fare from the 511 GTFS-Fares v2 tables w/ the regional Clipper transfer credit | `src/transit_fares.py` |
+| `generalized_cost.csv` | for each tract, airport, mode (transit, Lyft, own car) and day: one-way money and minutes, generalized cost C = M + VOT x T valuing time at the county's 2026 minimum wage and at 0.5 x hourly median household income, the time part alone, and a year of commuting as a share of median household income; transit money stays blank until `transit_fares.csv` exists | `src/cost.py` |
 | `outputs/cleaning_log.csv` | rows before and after every filter in the pipeline, w/ the reason | `src/config.py` |
 | `outputs/maps/earliest_arrival.html` | one page w/ airport and day buttons that switches between the six maps below | `visualizations.ipynb` |
 | `outputs/maps/earliest_arrival_<airport>_<day>.html` | interactive map per airport and day: tracts raised by the airport's workers, colored by the earliest transit arrival with a trip of 3 hours or less | `visualizations.ipynb` |
+| `outputs/maps/generalized_cost.html` | one interactive page w/ airport, day, mode and value-of-time buttons: tracts raised by the yearly cost burden and colored by one-way generalized cost | `visualizations.ipynb` |
 | `outputs/transit_reach_within_minutes.csv` | share of tracts and workers w/ a transit trip of at most 30, 60 or 90 minutes, by airport and departure window | `visualizations.ipynb` |
 | `511_gtfs_overnight.zip` | the 511 feed w/ the night before's after-midnight trips copied onto each day (git-ignored, rebuilt each run) | `src/transit.py` |
