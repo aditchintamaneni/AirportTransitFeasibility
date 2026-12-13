@@ -48,13 +48,22 @@ def quote_sample(routes, workers, centroids, per_airport=40, seed=0):
     return sample
 
 
-def fit_fare_model(quotes, formula="net_price ~ miles + C(code)"):
-    """OLS of the quoted price net of known pass-throughs (airport fee, tolls), with robust standard errors.
+# miles * santa_clara: the two Lyft cards differ per mile, not by a flat shift. Airport fee and toll are
+# subtracted, not estimated. Free-flow minutes correlate 0.99 with miles, so they stay out.
+FORMULA = "net_price ~ miles * santa_clara + C(code)"
+MIN_QUOTES = 20
 
-    Pass-throughs are subtracted rather than estimated because a few dozen quotes can't pin down
-    a toll coefficient that is known to be exactly 1. Free-flow minutes correlate 0.99 with miles,
-    so the default leaves them out; add the app's congestion-aware quoted_minutes instead.
-    """
+
+def add_santa_clara(routes):
+    routes = routes.copy()
+    routes["santa_clara"] = (routes["GEOID"].str[2:5] == SANTA_CLARA).astype(int)
+    return routes
+
+
+def fit_fare_model(quotes, formula=FORMULA):
+    """OLS of price net of airport fee and toll, with robust standard errors."""
+    quotes = add_santa_clara(quotes)
+    quotes["price"] = pd.to_numeric(quotes["price"], errors="coerce")
     quotes = quotes.dropna(subset=["price"]).copy()
     quotes["net_price"] = quotes["price"] - quotes["code"].map(AIRPORT_FEES) - quotes["toll"]
     model = smf.ols(formula, data=quotes).fit(cov_type="HC3")
@@ -62,7 +71,54 @@ def fit_fare_model(quotes, formula="net_price ~ miles + C(code)"):
 
 
 def predict_fares(model, routes):
-    routes = routes.copy()
+    routes = add_santa_clara(routes)
+    if "rate_card_fare" not in routes:
+        routes = rate_card_fare(routes)
     routes["predicted_fare"] = model.predict(routes) + routes["code"].map(AIRPORT_FEES) + routes["toll"]
     routes.to_csv(f"{PROCESSED_DIR}/tract_airport_fares.csv", index=False)
     return routes
+
+
+def _score(actual, predicted):
+    error = predicted - actual
+    ss_tot = ((actual - actual.mean()) ** 2).sum()
+    return pd.Series({
+        "n": len(actual),
+        "mae": error.abs().mean(),
+        "rmse": (error ** 2).mean() ** 0.5,
+        "r2": 1 - (error ** 2).sum() / ss_tot,
+    })
+
+
+def estimate_bay_fares(routes, quotes):
+    """Predict a fare for every tract-airport route.
+
+    Uses collected app quotes once MIN_QUOTES prices are filled in. Until then the dependent
+    variable is the rate-card fare, so the fit is a reduced form of that card, not of observed
+    Uber or Lyft prices. The 120-tract sample is scored against the routes it did not draw,
+    which is the check that a quote sample of this size can cover the rest of the Bay.
+    """
+    routes = add_santa_clara(rate_card_fare(routes))
+    quotes = quotes.copy()
+    quotes["price"] = pd.to_numeric(quotes["price"], errors="coerce")
+    observed = quotes.dropna(subset=["price"])
+
+    if len(observed) >= MIN_QUOTES:
+        train, source = observed, "app_quotes"
+        holdout = None
+    else:
+        train, source = routes.copy(), "rate_card"
+        train["price"] = train["rate_card_fare"]
+        sample = routes.merge(quotes[["code", "GEOID"]], on=["code", "GEOID"])
+        sample["price"] = sample["rate_card_fare"]
+        sample_model = fit_fare_model(sample)
+        held_out = routes.merge(quotes[["code", "GEOID"]], on=["code", "GEOID"], how="left", indicator=True)
+        held_out = held_out[held_out["_merge"] == "left_only"]
+        held_out = add_santa_clara(held_out)
+        held_pred = sample_model.predict(held_out) + held_out["code"].map(AIRPORT_FEES) + held_out["toll"]
+        holdout = _score(held_out["rate_card_fare"], held_pred)
+
+    model = fit_fare_model(train)
+    routes["price_source"] = source
+    fares = predict_fares(model, routes)
+    return {"model": model, "fares": fares, "source": source, "holdout": holdout}
