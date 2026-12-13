@@ -15,9 +15,12 @@ AIRPORTS = ["SFO", "OAK", "SJC"]
 SERVICE_DATE = "2026-10-28"
 # sunday scenario; skipped nov 1 since clocks change that day
 SUNDAY_DATE = "2026-11-08"
-# leave home at 2 am and count airport arrivals up to 9 am, covering early shift starts
-FIRST_DEPARTURE_HOUR = 2
+# latest airport arrival we track, an hour after the last shift start
 LAST_ARRIVAL_HOUR = 9
+# shift starts we test (our assumption, LODES has no shift times); 9 am is the latest arrival we track, not a shift
+SHIFT_HOURS = [4, 5, 6, 8]
+# a trip only counts if it takes this long or less (midterm feedback: a 7 h trip isn't feasible)
+MAX_TRIP_HOURS = 3
 
 cleaning_log = []
 
