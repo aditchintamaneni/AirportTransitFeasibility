@@ -6,8 +6,7 @@ in-sample n=119  MAE=$8.60  RMSE=$12.61
 Dep. Variable:              net_price   R-squared:                       0.847
 Model:                            OLS   Adj. R-squared:                  0.840
 Method:                 Least Squares   F-statistic:                     422.7
-Date:                Sat, 12 Dec 2026   Prob (F-statistic):           2.22e-71
-Time:                        17:39:49   Log-Likelihood:                -470.42
+Prob (F-statistic):           2.22e-71   Log-Likelihood:                -470.42
 No. Observations:                 119   AIC:                             952.8
 Df Residuals:                     113   BIC:                             969.5
 Df Model:                           5                                         
