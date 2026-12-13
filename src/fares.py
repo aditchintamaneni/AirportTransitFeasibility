@@ -16,6 +16,7 @@ RATE_CARDS = {
     "san_francisco": {"base": 2.00, "per_mile": 1.50, "per_minute": 0.28, "service_fee": 2.50, "minimum": 7.25},
 }
 SANTA_CLARA = "085"
+QUOTES_PATH = f"{PROCESSED_DIR}/fare_quotes.csv"
 
 
 def rate_card_fare(routes):
@@ -23,7 +24,8 @@ def rate_card_fare(routes):
     routes = routes.copy()
     region = np.where(routes["GEOID"].str[2:5] == SANTA_CLARA, "silicon_valley", "san_francisco")
     card = pd.DataFrame([RATE_CARDS[r] for r in region], index=routes.index)
-    ride = card["base"] + card["per_mile"] * routes["miles"] + card["per_minute"] * routes["minutes"]
+    minutes = routes["drive_min"] if "drive_min" in routes.columns else routes["minutes"]
+    ride = card["base"] + card["per_mile"] * routes["miles"] + card["per_minute"] * minutes
     routes["ride_charge"] = np.maximum(ride, card["minimum"])
     routes["service_fee"] = card["service_fee"]
     routes["airport_fee"] = routes["code"].map(AIRPORT_FEES)
