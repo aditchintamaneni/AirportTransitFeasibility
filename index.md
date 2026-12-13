@@ -1,4 +1,3 @@
-
 ---
 title: Home
 ---
@@ -42,7 +41,8 @@ We examine both weekday and Sunday transit schedules to understand how transport
 | LODES 2023 | Airport worker residential locations and earnings |
 | 511 Regional GTFS | Public transit routes, stops, and schedules |
 | OpenStreetMap | Driving and walking networks |
-| Lyft Rate Cards | Estimated rideshare fares |
+| UberX upfront prices | 119 quotes used to predict a rideshare fare for every tract–airport trip |
+| Airport fee schedules and bridge tolls | Drop-off fees and tolled bridge crossings added back onto the predicted fare |
 | Local Transit Fare Tables | Published adult Clipper fares |
 
 ### Data Cleaning
@@ -105,13 +105,21 @@ Employee parking costs are excluded from the baseline analysis because some airp
 
 ### 6. Rideshare Fares
 
-We estimated rideshare fares using the following formula:
+We routed the fastest free-flow drive from each tract centroid to each terminal and recorded miles, minutes, and any bridge toll charged in the tolled direction. Airport drop-off fees are $6.00 at SFO, $3.70 at OAK, and $4.00 at SJC.
 
-**Fare = Base fare + Distance charge + Time charge + Service fee + Airport fee + Tolls**
+The reported fare is a predicted UberX price, fit to 119 upfront quotes. The sample is 40 tracts per airport, four from each distance decile, drawn in proportion to the number of that airport's workers living there. One sampled tract, on a trail in Dougherty Valley, had no quote and is filled in by the fit. Quotes were collected for the same weekday morning window as the transit and drive times.
 
-The model uses regional Lyft rate cards, airport-specific fees, and applicable bridge tolls.
+![Quote sample](outputs/quote_sample_map.png)
 
-These estimates exclude surge pricing and represent rate-card estimates rather than observed app quotes.
+*The 120 tracts where we requested an UberX price. One SJC tract is still open because the pickup would not snap.*
+
+The regression is fit to the quoted price after subtracting the airport fee and the toll. Those two charges are added back after the prediction, so their coefficients are not estimated. Free-flow minutes are left out because they correlate 0.99 with miles. Santa Clara origins are allowed their own per-mile rate, because the two Bay Area rate regions differ per mile.
+
+Outside Santa Clara the fit is about $1.60 per mile, from an Oakland intercept of about $19. Santa Clara origins start about $12 higher and rise about $1.25 per mile. San Jose trips are about $16 lower than Oakland trips of the same length. San Francisco is not distinguishable from Oakland once miles are accounted for. The model explains 85% of the variation in the 119 quotes (adjusted R² 0.84) and misses a quote by $9 on average.
+
+![Quoted price minus fitted fare](outputs/fare_model_residuals.png)
+
+*UberX quotes follow miles, with an average miss of $9. Airport fee and toll are added back after the regression. The largest misses are Marin pickups, above the line.*
 
 ### 7. Public Transit Fares
 
@@ -204,23 +212,41 @@ Even when public transportation is available, long travel times may make it an i
 
 ### Rideshare Costs
 
-Rideshare provides an alternative when public transportation is unavailable, but it can impose substantial financial costs.
+The predicted UberX fare is what a worker would pay for a one-way trip from the home tract to the terminal, including the airport fee and any toll.
 
-| Airport | Estimated Average One-Way Lyft Fare |
-|---|---:|
-| SFO | $52 |
-| OAK | $44 |
-| SJC | $42 |
+| Airport | Workers | Median one-way fare | Round trip above a low-wage day |
+|---|---:|---:|---:|
+| SFO | 11,646 | $45 | 92% |
+| OAK | 3,067 | $53 | 98% |
+| SJC | 3,917 | $33 | 70% |
 
-These are worker-weighted rate-card estimates before surge pricing.
+The medians are weighted by 2023 LODES workers. A low-wage day is the bottom earnings band, $1,250 a month spread over 260 work days, about $58. A round trip costs more than that day when the one-way fare is above about $29. Worker-weighted means are higher than the medians, at $59 for SFO, $57 for OAK, and $46 for SJC, because long trips pull the average up.
 
-![Rideshare fares by county](outputs/midterm_submission/fares_by_county.png)
+![Share of workers by one-way fare](outputs/worker_fare_distribution.png)
 
-*Figure 4. Estimated rideshare fares by residential county and destination airport.*
+*Figure 4. Share of each airport's workers by the one-way UberX fare from their home tract.*
 
-Approximately 36% of SFO workers would cross a toll bridge when driving, compared with almost none at OAK and SJC.
+About 36% of SFO workers would cross a toll bridge. Almost no OAK or SJC workers would.
 
-Fixed charges, including service fees, airport fees, and applicable tolls, contribute approximately 25–34% of the total cost of short rideshare trips.
+Across tracts, the median predicted fare is $77 to SFO, $72 to OAK, and $75 to SJC. A fare under $40 reaches about 10 miles from OAK and SFO, and about 20 miles from SJC. Napa and Sonoma tract medians are over $100.
+
+![Predicted fare by tract](outputs/fare_maps.png)
+
+*Figure 5. One-way UberX fare from each tract centroid to the terminal. The star is the terminal.*
+
+Workers who live next to their own airport average about $30 to $40 one way. Workers in Solano, Napa, and Sonoma average about $100 to $170.
+
+![Mean fare by home county](outputs/fare_components_by_county.png)
+
+*Figure 6. Worker-weighted mean predicted UberX fare by home county.*
+
+The fitted fare rises about $1.60 a mile. Santa Clara origins are fit at about $1.25 a mile, with a higher starting fare. The 119 quotes scatter around that line.
+
+![Fare against distance](outputs/fare_vs_distance.png)
+
+*Figure 7. Predicted UberX fare against route distance. Crosses are the collected quotes.*
+
+On trips of 10 miles or less, the airport fee and toll together are about 14% of the predicted fare. On trips of 40 miles or more, they are about 5%.
 
 ---
 
@@ -236,17 +262,17 @@ Under our simplified local-bus fare scenario:
 
 Monthly costs assume 22 working days per month and equal outbound and return fares.
 
-The following table compares our local-bus fare scenario with the worker-weighted rideshare estimates.
+The following table compares that local-bus fare with the worker-weighted median UberX fare.
 
-| Airport | Local Bus Fare Scenario | Estimated Lyft Fare |
+| Airport | Local Bus Fare Scenario | Median UberX Fare |
 |---|---:|---:|
-| SFO | $2.05 | $52 |
-| OAK | $2.75 | $44 |
-| SJC | $2.50 | $42 |
+| SFO | $2.05 | $45 |
+| OAK | $2.75 | $53 |
+| SJC | $2.50 | $33 |
 
 These figures illustrate the potential monetary advantage of public transportation. However, the local-bus fares are scenario inputs and do not necessarily represent the actual fares or available itineraries for individual workers.
 
-Although public transportation can be considerably less expensive than rideshare, its affordability is only useful when workers can reach their airport in time.
+Although public transportation can be considerably less expensive than an UberX trip, its affordability is only useful when workers can reach their airport in time.
 
 **Fare Sources:**
 
@@ -262,9 +288,7 @@ Our findings highlight a trade-off between commuting time, transportation availa
 
 Public transportation offers relatively inexpensive commuting options under the local-bus fare scenario. However, limited early morning service prevents many modeled airport workers from reaching their workplaces on time.
 
-Driving offers shorter modeled travel times, while rideshare provides an alternative for workers without access to a personal vehicle.
-
-Workers who cannot rely on public transportation may therefore face greater financial burdens.
+Driving offers shorter modeled travel times. For workers without a car, the predicted UberX round trip costs more than a day of pay in the lowest earnings band for 92% of SFO workers, 98% of OAK workers, and 70% of SJC workers.
 
 The differences between weekday and Sunday coverage also demonstrate the importance of considering operating schedules when evaluating transportation feasibility.
 
@@ -281,7 +305,7 @@ These findings suggest that transportation challenges for airport workers cannot
 - Transit feasibility assumes that workers can depart as early as 2 AM.
 - Driving times assume free-flow traffic and do not account for congestion.
 - Employee parking costs are excluded, potentially underestimating driving expenses for workers who pay for parking.
-- Rideshare rate-card estimates exclude surge pricing.
+- UberX fares are predicted from 119 upfront quotes, collected for the same weekday morning as the transit and drive times. The linear miles model misses Marin pickups by the most, and one sampled tract had no quote.
 - Public transit fares represent a simplified local-bus scenario rather than itinerary-specific costs.
 - The selected fare-sample tracts are not necessarily representative of the entire airport workforce.
 - Our study focuses on transportation feasibility to specific destinations rather than broader accessibility.
@@ -294,7 +318,7 @@ Public transportation feasibility for Bay Area airport workers varies substantia
 
 Early morning workers face particularly limited transportation options, with San Jose experiencing the weakest modeled coverage for 4 AM shifts.
 
-While local public transportation fares are relatively inexpensive, limited service and long travel times can make transit impractical. Alternative transportation options may impose substantially greater financial costs.
+While local public transportation fares are relatively inexpensive, limited service and long travel times can make transit impractical. The UberX alternative costs most workers more than a low-wage day for the round trip, and workers in Solano, Napa, and Sonoma average about $100 to $170 one way.
 
 Our findings suggest that improving early morning and weekend transit service could benefit airport workers who depend on public transportation.
 
@@ -308,6 +332,8 @@ Our analysis is available through the following notebooks and datasets.
 
 - [Data Processing Notebook](https://github.com/aditchintamaneni/AirportTransitFeasibility/blob/main/data_processing.ipynb)
 - [Visualizations Notebook](https://github.com/aditchintamaneni/AirportTransitFeasibility/blob/main/visualizations.ipynb)
+- [Rideshare Fare Model](fare_model.ipynb)
+- [Rideshare Fare Figures](fare_visualizations.ipynb)
 
 ### Processed Data
 
@@ -316,6 +342,8 @@ Our analysis is available through the following notebooks and datasets.
 - [Transit Travel Times](data/processed/transit_trip_times.csv)
 - [Driving Times](data/processed/drive_times.csv)
 - [Transit vs. Driving](data/processed/transit_vs_drive.csv)
+- [UberX Quotes](data/processed/fare_quotes.csv)
+- [Predicted UberX Fares](data/processed/tract_airport_fares.csv)
 - [Data Cleaning Log](outputs/cleaning_log.csv)
 
 ### Original Data Sources

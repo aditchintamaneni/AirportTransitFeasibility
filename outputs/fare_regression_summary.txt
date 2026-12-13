@@ -1,0 +1,31 @@
+price source: app_quotes
+in-sample n=119  MAE=$8.60  RMSE=$12.61
+
+                            OLS Regression Results                            
+==============================================================================
+Dep. Variable:              net_price   R-squared:                       0.847
+Model:                            OLS   Adj. R-squared:                  0.840
+Method:                 Least Squares   F-statistic:                     422.7
+Prob (F-statistic):           2.22e-71   Log-Likelihood:                -470.42
+No. Observations:                 119   AIC:                             952.8
+Df Residuals:                     113   BIC:                             969.5
+Df Model:                           5                                         
+Covariance Type:                  HC3                                         
+=====================================================================================
+                        coef    std err          z      P>|z|      [0.025      0.975]
+-------------------------------------------------------------------------------------
+Intercept            19.4403      2.595      7.491      0.000      14.354      24.527
+C(code)[T.SFO]       -5.0895      3.279     -1.552      0.121     -11.517       1.338
+C(code)[T.SJC]      -16.3363      2.957     -5.525      0.000     -22.132     -10.541
+miles                 1.6024      0.066     24.292      0.000       1.473       1.732
+santa_clara          11.8932      3.731      3.188      0.001       4.580      19.206
+miles:santa_clara    -0.3549      0.113     -3.145      0.002      -0.576      -0.134
+==============================================================================
+Omnibus:                       80.978   Durbin-Watson:                   1.760
+Prob(Omnibus):                  0.000   Jarque-Bera (JB):              619.286
+Skew:                           2.207   Prob(JB):                    3.34e-135
+Kurtosis:                      13.267   Cond. No.                         230.
+==============================================================================
+
+Notes:
+[1] Standard Errors are heteroscedasticity robust (HC3)
