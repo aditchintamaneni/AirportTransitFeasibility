@@ -97,7 +97,7 @@ def estimate_bay_fares(routes, quotes):
 
     Uses collected app quotes once MIN_QUOTES prices are filled in. Until then the dependent
     variable is the rate-card fare, so the fit is a reduced form of that card, not of observed
-    Uber or Lyft prices. The 120-tract sample is scored against the routes it did not draw,
+    rideshare prices. The 120-tract sample is scored against the routes it did not draw,
     which is the check that a quote sample of this size can cover the rest of the Bay.
     """
     routes = add_santa_clara(rate_card_fare(routes))
