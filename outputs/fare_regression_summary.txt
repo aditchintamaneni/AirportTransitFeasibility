@@ -1,12 +1,10 @@
-price source: app_quotes
-in-sample n=119  MAE=$8.60  RMSE=$12.61
-
                             OLS Regression Results                            
 ==============================================================================
 Dep. Variable:              net_price   R-squared:                       0.847
 Model:                            OLS   Adj. R-squared:                  0.840
 Method:                 Least Squares   F-statistic:                     422.7
-Prob (F-statistic):           2.22e-71   Log-Likelihood:                -470.42
+Date:                Sun, 13 Dec 2026   Prob (F-statistic):           2.22e-71
+Time:                        04:07:16   Log-Likelihood:                -470.42
 No. Observations:                 119   AIC:                             952.8
 Df Residuals:                     113   BIC:                             969.5
 Df Model:                           5                                         

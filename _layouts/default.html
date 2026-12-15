@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="{{ '/assets/base.css' | relative_url }}">
+<title>{{ page.title }}</title>
+</head>
+<body>
+<div class="topbar">
+  <button class="menu" id="menu" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar">☰</button>
+  <a class="brand" href="./">Airport Transit Feasibility</a>
+  <nav class="topnav" aria-label="Site">
+    <a href="./" aria-current="page">Report</a><a href="outputs/maps/earliest_arrival.html">Arrival map</a><a href="outputs/maps/shift_slider.html">Shift slider</a><a href="outputs/maps/generalized_cost.html">Cost map</a><a href="{{ page.repo }}">Repository</a>
+  </nav>
+</div>
+<div class="docs-layout">
+<aside class="sidebar" id="sidebar">
+  <nav aria-label="This page">
+    <p class="side-group"><a href="#introduction">1. Project Introduction</a></p>
+    <p class="side-group"><a href="#data">2. Data Sources and Data Cleaning/EDA</a></p>
+    <p class="side-group"><a href="#methods">3. Our Methods</a></p>
+    <p class="side-group"><a href="#results">4. Our Results</a></p>
+    <ul>
+      <li><a href="#res-workers">Where Workers Live</a></li>
+      <li><a href="#res-transit">Transit Before Dawn</a></li>
+      <li><a href="#res-time">How Fast is Transit?</a></li>
+      <li><a href="#res-cost">Money and Time</a></li>
+    </ul>
+    <p class="side-group"><a href="#limitations">5. Research Limitations, Future Work</a></p>
+    <p class="side-group"><a href="#ai">6. AI Disclosure</a></p>
+    <p class="side-group"><a href="#reproducibility">7. Reproducibility</a></p>
+  </nav>
+</aside>
+<main class="post">
+  <header>
+    <h1>{{ page.title }}</h1>
+    <p class="authors">{{ page.subtitle }}</p>
+    <p class="authors">{{ page.authors }} · CP101 Fall 2026, Track B, Group 21</p>
+  </header>
+{{ content }}
+  <footer>Airport Transit Feasibility · a final project for CP101, City Planning and Data Science, Fall 2026. Code and data: <a href="{{ page.repo }}">{{ page.repo | remove: "https://" }}</a>.</footer>
+</main>
+</div>
+<script src="{{ '/assets/nav.js' | relative_url }}"></script>
+</body></html>

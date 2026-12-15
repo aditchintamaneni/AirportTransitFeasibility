@@ -47,7 +47,7 @@ def public_road(edge):
 
 def load_road_network():
     """load the 9 county drive graph, keep public roads we can route on, and add travel times."""
-    # built by osmium extract cmd (cut norcal-lastest-osm.pbf to 9-county polygon, keep ways tagged highway)
+    # built by osmium extract cmd (cut norcal-latest.osm.pbf to 9-county polygon, keep ways tagged highway)
     # graph is stored in lon/lat, same as graph_from_place graphs from lab 8
     G = ox.io.load_graphml(f"{PROCESSED_DIR}/bay_area_drive.graphml")
 
@@ -100,7 +100,7 @@ def toll_edges(G):
 
 def drive_times(G, centroids, stops):
     """free-flow drive minutes, miles and bridge tolls from every tract centroid to each airport's terminal curb."""
-    # snap centroids to nodes off freeways, so one dropped onto a bridge approach doesn't get a phantom toll (Matt T)
+    # snap centroids to nodes off freeways, so one dropped onto a bridge approach doesn't get a phantom toll
     pickup = {n for u, v, hw in G.edges(data="highway") if not as_set(hw) <= FREEWAY for n in (u, v)}
     xy = centroids.to_crs(4326).get_coordinates()
     origin_nodes = ox.distance.nearest_nodes(G.subgraph(pickup), xy["x"], xy["y"])

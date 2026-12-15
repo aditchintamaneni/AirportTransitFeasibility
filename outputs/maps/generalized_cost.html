@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Transit vs rideshare cost at Bay Area airports</title>
+<style>body{margin:0;font:14px Inter, system-ui, sans-serif} nav{display:flex;gap:8px;align-items:center;padding:8px 16px;border-bottom:1px solid #ddd} nav b{margin:0 4px 0 12px} nav .hint{margin-left:12px;color:#666}
+button{padding:5px 12px;border:1px solid #bbb;border-radius:4px;background:#fff;color:#222;cursor:pointer;font:inherit} button:hover{border-color:#003262;color:#003262} button:focus-visible{outline:2px solid #fdb515;outline-offset:1px} button.on{background:#003262;color:#fff;border-color:#003262}
+main{position:relative;height:calc(100vh - 46px)} main::before{content:"loading map…";position:absolute;inset:0;display:grid;place-content:center;color:#888}
+iframe{display:none;position:relative;width:100%;height:100%;border:0} iframe.on{display:block}</style></head><body>
+<nav><b>Airport</b><button data-airport="SFO">SFO</button><button data-airport="OAK">OAK</button><button data-airport="SJC">SJC</button><b>Value of time</b><button data-spec="flat">$20 an hour</button><button data-spec="income">Half of income</button></nav><main><iframe id="SFO-flat" data-src="generalized_cost_SFO_flat.html"></iframe><iframe id="SFO-income" data-src="generalized_cost_SFO_income.html"></iframe><iframe id="OAK-flat" data-src="generalized_cost_OAK_flat.html"></iframe><iframe id="OAK-income" data-src="generalized_cost_OAK_income.html"></iframe><iframe id="SJC-flat" data-src="generalized_cost_SJC_flat.html"></iframe><iframe id="SJC-income" data-src="generalized_cost_SJC_income.html"></iframe></main>
+<script>
+const pick = {airport: "SFO", spec: "flat"};
+function show() {
+  document.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.airport === pick.airport || b.dataset.spec === pick.spec));
+  document.querySelectorAll("iframe").forEach(f => f.classList.remove("on"));
+  const frame = document.getElementById(pick.airport + "-" + pick.spec);
+  if (!frame.src) frame.src = frame.dataset.src;
+  frame.classList.add("on");
+}
+document.querySelectorAll("button").forEach(b => b.onclick = () => { Object.assign(pick, b.dataset); show(); });
+show();
+</script></body></html>

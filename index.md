@@ -1,359 +1,121 @@
 ---
-title: Home
+layout: default
+title: Can You Get to the Airport by Transit?
+subtitle: Across the nine-county San Francisco Bay Area, which census tracts allow airport workers to reach SFO, OAK and SJC by public transit at the hours airport shifts begin, and for the tracts that cannot, what does the alternative cost in both time and money?
+authors: Adit Chintamaneni, Matthew Lee, Brandon Rush, Matthew Takagi
+repo: https://github.com/aditchintamaneni/AirportTransitFeasibility
 ---
 
-# Airport Transit Feasibility
+## 1. Project Introduction {#introduction}
 
-### Which Bay Area neighborhoods can reach SFO, OAK, and SJC, at which hours, and at what cost?
+In addition to the over 70 million passengers that travel through the three Bay Area airports yearly, over 22,000 people work at one of SFO, OAK, and SJC, with many of whom starting or ending their shifts before the first or after the last public transit services. Before Measure RTM passed in November 2026, BART was faced with the possibility of closing 15 stations, including the Oakland Airport Connector, a service responsible for transporting over 374,000 people in 2025. Because travelers and airport workers commute to three fixed places at hours when most of the Bay Area network is asleep, this page is for the planners and advocates needing to decide which parts of Bay Area public transit infrastructure should be prioritized in the off-peak and night hours. 
 
-**Authors:** Adit Chintamaneni, Matthew Lee, Brandon Rush, Matthew Takagi
+With this context in mind, the question and scope we formulated to guide our research is as follows:
+**Across the nine-county San Francisco Bay Area, which census tracts allow airport workers to reach San Francisco International Airport (SFO), Oakland San Francisco Bay Airport (OAK) and San José Mineta International Airport (SJC) by public transit at the hours airport shifts begin and early morning flights depart, and for the tracts that cannot, what does the alternative cost in both time and money?**
+- Geography: all 1,763 populated tracts in the nine counties.
+- Population: the 18,630 airport workers that LODES places in those tracts. 
+- Timeframe: one weekday (Wednesday, October 28, 2026) and one Sunday (November 8, 2026) on the current 511 regional schedule.
 
----
+Before proceeding, it must be emphasized that this project focuses on feasibility more than accessibility: for each tract and airport, can you arrive by 4, 5, 6 or 8AM with a trip of 3 hours or less? Because LODES data contains no shift times, we've directed our analysis around four selected times: 4AM and 5AM for the security, ramp, catering and cleaning jobs that staff up before the first flight bank at 5:30-6AM, 6AM for the morning peak, and 8AM for the typical "9-5" hours. Our unit is the census tract, collapsed to one population-weighted point. Blocks would show more variation inside large suburban tracts; counties would hide the pre-dawn gap in averages. The shares below depend on that choice (the modifiable areal unit problem), so the maps show every tract.
 
-## Table of Contents
+## 2. Data Sources and Data Cleaning/EDA {#data}
 
-- [Research Question](#research-question)
-- [Data Sources](#data-sources)
-- [Methodology](#methodology)
-- [Results](#results)
-- [Discussion](#discussion)
-- [Limitations](#limitations)
-- [Conclusion](#conclusion)
-- [Code and Data](#code-and-data)
+The relevant totals from our data are 82 airport blocks, 18,630 workers, 47 airport stops and 1,763 tracts. Every step from our data cleaning and analysis has logged relevant counts from different stages to [`outputs/cleaning_log.csv`](outputs/cleaning_log.csv); the full list is there and in the README.
 
----
-
-## Research Question
-
-Across the nine-county San Francisco Bay Area, which census tracts allow airport workers to reach San Francisco (SFO), San Jose (SJC), and Oakland (OAK) international airports by public transportation at the hours airport shifts begin?
-
-For workers who cannot reach their airport by transit, what is the alternative cost in time and money?
-
-We examine both weekday and Sunday transit schedules to understand how transportation feasibility changes throughout the week.
-
----
-
-## Data Sources
-
-| Dataset | Purpose |
+| Dataset | What we kept from the data |
 |---|---|
-| Census TIGER 2020 | Census blocks, tracts, and airport boundaries |
-| LODES 2023 | Airport worker residential locations and earnings |
-| 511 Regional GTFS | Public transit routes, stops, and schedules |
-| OpenStreetMap | Driving and walking networks |
-| Uber and Lyft | Lyft's two rate regions and 119 upfront quotes for the rideshare regression |
-| Airport fee schedules and bridge tolls | Drop-off fees and tolled bridge crossings added back onto the predicted fare |
-| Local Transit Fare Tables | Published adult Clipper fares |
+| Census blocks and area landmarks, TIGER 2020 | 82,210 of 519,723 California blocks (the nine counties); the 3 airport polygons of 8,110 landmarks; the 82 blocks inside one, which define an airport job |
+| LODES 2023 origin–destination | 19,631 of 16.2 million records with an airport workplace; 4,072 of 22,702 workers dropped as living outside the nine counties; 18,630 remain (11,646 SFO, 3,067 OAK, 3,917 SJC) |
+| 511 regional GTFS | 19,802 boardable stops of 21,671; 47 airport stops after dropping 2 Caltrain platforms still a bus ride from SJC's terminal; 869 and 843 overnight trips copied onto each study day, since r5py runs one day's schedule |
+| OpenStreetMap roads (Geofabrik) | 1,267,864 of 1,749,823 segments (public, drivable) and the largest strongly connected component, 539,070 of 729,478 nodes |
+| Rideshare fares | Lyft rate cards available to drivers, airport fees and 2026 toll data; then 119 UberX app quotes for a 120-tract sample |
+| Transit fares and income | the feed's GTFS-Fares v2 tables, adult Clipper: 18,868 of 19,056 routed trips priced; 2023 ACS 5-year median household income for 1,748 of 1,772 tracts, blanks kept |
 
-### Data Cleaning
+**Dark data (and other limitations of our data):** 
+- *Known missing* (DD-Type 1): LODES places about 13,700 jobs at SFO against the airport's own 30,000+. This  is because contractors are coded to their employer's address, so the subset of outsourced, low-wage workers isn't well-represented in our analysis. 
+- *Missing what matters* (DD-Type 5): as mentioned previously, we do not have shift time data, and the 4, 5, 6 and 8AM times are our choices, so we cannot say how many workers are stranded, only where a worker with that start could live. If early starts are rarer than the grid implies, then our analysis overstates the problem's size; if they fall mostly on the lowest-paid jobs, as the job types suggest, then we understate the burden on them. 
+- *Some cases only* (DD-Type 3): we only analyze two schedule days, during a very specific time of day.
+- *Measurement* (DD-Type 10): we use timetable times reflected in the data, not observed trips. As such, we may overstate how well transit serves the workers who depend on it the most.
 
-- Retained 82,210 census blocks within the nine-county Bay Area.
-- Identified 82 census blocks located within airport boundaries.
-- Identified 18,630 airport workers residing within the Bay Area.
-- Retained 1,763 populated census tracts.
-- Retained 19,802 boardable public transit stops.
-- Identified 47 eligible airport transit stops.
-- Selected Wednesday, October 28, and Sunday, November 8, 2026, as representative study days.
+## 3. Our Methods {#methods}
 
-[View the data cleaning log](outputs/cleaning_log.csv)
+Projected CRS: **EPSG:32610** (UTM zone 10N, metres). Every spatial join and centroid is computed in it; the nine counties sit inside zone 10, so distances are accurate to well under a percent. r5py and OSMnx only accept lon/lat (EPSG:4326), so centroids and airport stops are reprojected just before routing. `data_processing.ipynb` runs the steps below in order (about 25 minutes), `visualizations.ipynb` reads only the processed tables, and `main.ipynb` runs both.
 
----
+1. **Airport Jobs:** We performed a spatial join (point in polygon, inner: 82,210 block points to 3 airport polygons, 82 matched) to get the airport blocks, then an attribute join of those block IDs to LODES workplace blocks. Then, we aggregated workers and earnings bands by airport and home tract. These joins are used in nearly every part of the steps that follow.
+2. **Tract Centroids, Airport Stops:** This is a population-weighted mean of each tract's block points, so the origin sits where people live. We spatial joined boardable stops within the airport polygons (19,802 points to 3 polygons, 49 matched), except for the two Santa Clara points not in the immediate vicinity (walking distance) of SJC.
+3. **Earliest Arrival:** r5py builds one network from the OSM streets and the GTFS feed with overnight trips added. r5py wraps Conveyal's R5 routing engine, used in transit accessibility research, reading the timetable and then finding the fastest trip from each point at a departure time, including the walk to the stop, the wait and transfers. We used it because most airport trips need a transfer, and checked it against a printed schedule (Downtown Berkeley BART to SFO, 58 minutes). For each study day and shift combination, we asked for the travel time from all 1,763 centroids to all 47 airport stops, leaving 3 hours before the shift, with a 30-minute walk cap and a 3-hour total travel time limit; a tract makes the shift if the trip arrives in time. Joined to the worker table, this gives a share of tracts and a share of workers per shift.
+4. **Trip Length:** We calculated median travel time over a one-hour departure window (4–5AM and 7–8AM, Wednesday), since an earliest-arrival trip could possibly include a long wait.
+5. **Drive Time, Distance, and Tolls:** We used OSMnx speeds on the cleaned graph, after performing one Dijkstra search from each terminal to give every tract's fastest free-flow route, its miles and its bridge crossings in the tolled direction. For the 7–8AM comparison, we scaled free-flow minutes by the 2024 Travel Time Index: 1.55 San Francisco–Oakland, 1.44 San José (2025 TTI Urban Mobility Report).
+6. **Rideshare Fares:** We referenced both Lyft's rate cards (available privately to drivers) and collected 119 UberX prices, separating costs into base + per-mile + per-minute + service fee + airport fee + tolls. Then, we performed OLS on the quoted costs, net of airport fee and toll (R² 0.85, mean error $8.60). According to this model, time in minutes correlates 0.99 with miles and, as such, are left out. To an extent, the model takes into account surge pricing.
+7. **Transit Fares:** Each trip is rebuilt from the timetable with our own connection scan (within 5 minutes of r5py on 89% of trips) and priced from the feed's fare tables, including BART station pairs, Caltrain zones, flat bus fares, transfer rules and the $2.85 Clipper transfer credit.
+8. **Generalized Cost/Burden:** Cost = money + value of time × minutes for transit, rideshare and own car (gas mileage and prices standardized at 22.9 mpg and $5.00 a gallon plus tolls, excluding parking costs), valuing time at a flat $20 an hour and at half the tract's hourly median household income (USDOT guidance), the two definitions in our proposal. Burden is a year of commuting (2 × 250 trips) over income, against the tract's median and, as suggested in our midterm feedback, against the worker's own LODES earnings band ($15,000, $27,500, $40,000 a year).
 
-## Methodology
+## 4. Our Results {#results}
 
-### 1. Airport Worker Locations
+### Where Workers Live (Fig. 1) {#res-workers}
 
-We identified census blocks within airport boundaries and joined them with LODES employment data. Workers were aggregated by their residential census tract and destination airport, along with their earnings bands.
+OAK and SJC workers live close to their respective workplaces (54% in Alameda County, 66% in Santa Clara County); SFO's workers are more spread out, with 20% in Alameda County, the one large flow that must cross the Bay. Only 6 to 12% earn $1,250 a month or less.
 
-### 2. Census Tract Centroids
+![Home county of each airport's workers](outputs/midterm_submission/airport_worker_home_counties.png)
+**Figure 1.** Home county of each airport's Bay Area workers (LODES 2023); the airport's own county is highlighted. Here because it explains the rest: SFO's cross-Bay flow is why tolls and long trips land on SFO's workers.
+{: .caption}
 
-We calculated population-weighted centroids for each census tract to represent approximate worker residential locations.
+### Transit Before Dawn (Fig. 2, Maps A and B, Fig. 3) {#res-transit}
 
-Spatial operations were performed using EPSG:32610, with coordinates reprojected to EPSG:4326 for routing.
+Weekday coverage is fine by 8AM, but it collapses before it. Our analysis shows that 69–75% of tracts (86–87% of workers) can get to work by 8AM, and for a 4AM start, SFO is reachable from 30% of tracts (48% of workers), OAK from 25% (43%) and SJC from 5% (14%). Waiting until 5AM barely helps: what runs at 4AM is merely the services that ran all night (MUNI Owl All-Nighter services, AC Transit's All Nighter service, SamTrans OWL services and VTA Route 22). There exists another gap on Sundays, where by 8AM, only 21–38% of tracts and 56–60% of workers can arrive. These are tract shares weighted by workers; in other words, someone in a blue tract may live at its far edge and miss the bus the centroid catches (the ecological fallacy).
 
-### 3. Public Transit Feasibility
+![Earliest transit arrival by tract](outputs/midterm_submission/earliest_arrival_map.png)
+**Figure 2.** Earliest transit arrival at each airport by tract with a trip of 3 hours or less, Wednesday Oct 28 and Sunday Nov 8, 2026 (511 GTFS, r5py). Gray tracts signify that there is no trip arriving by 9AM. Classes are the shift starts themselves, so a color means "makes this shift." 
+{: .caption}
 
-Using r5py, OpenStreetMap, and regional GTFS schedules, we calculated the earliest possible airport arrival for workers departing at 2 AM.
+<div class="panel" markdown="1">
+**Map A: Earliest arrival (interactive)** ([open in a new tab ↗](outputs/maps/earliest_arrival.html){: target="_blank" rel="noopener"}) Same data and classes as Figure 2, where height is the airport's workers in the tract. Hover for arrival time, trip length, drive times and fare. Use the buttons to switch the airport and day.
 
-We limited walking time to 30 minutes and total travel time to seven hours.
+<iframe src="outputs/maps/earliest_arrival.html"></iframe>
 
-We examined four hypothetical shift start times:
+**Map B: Who can make each shift.** ([open in a new tab ↗](outputs/maps/shift_slider.html){: target="_blank" rel="noopener"}) Press play to step through the 4, 5, 6 and 8AM start times. Blue tracts have a 3-hour-or-less trip arriving by the shift, and each frame states the share of workers who can make it and what changed. Use the buttons to switch the airport
 
-- 4 AM
-- 5 AM
-- 6 AM
-- 8 AM
+<iframe src="outputs/maps/shift_slider.html"></iframe>
+</div>
 
-A commute is considered feasible for a given shift if the modeled arrival time is no later than the shift start time.
+![Share of workers reaching each airport by hour](outputs/midterm_submission/reach_by_hour.png)
+**Figure 3.** Share of each airport's workers whose home tract can reach it by transit by each shift start, Wednesday vs. Sunday (LODES 2023, 511 GTFS, r5py). 
+{: .caption}
 
-### 4. Transit Travel Times
+### How Fast is Transit? Does it Exist? (Fig. 4) {#res-time}
 
-We calculated median transit travel times for two weekday departure windows:
+Under 3% of workers at any airport are within 30 minutes, 25–45% within 60, and the median trip leaving 7–8AM is 102–111 minutes, three times the 33–42 minute free-flow drive, or 2.1–2.3 times a rush-hour drive. Leaving between 4 and 5AM, just 30–37% of tracts have no trip within three hours.
 
-- 4–5 AM
-- 7–8 AM
+![Transit vs drive time](outputs/midterm_submission/transit_vs_drive.png)
+**Figure 4.** How many times longer the typical transit trip (median, over a one-hour departure window) takes than free-flow driving, for every tract, by airport and window. The gray text gives the share of tracts with no transit trip within three hours. 
+{: .caption}
 
-This allows us to evaluate not only whether workers can reach an airport, but also how reasonable their commute is.
+### Money, then Money and Time (Map C) {#res-cost}
 
-### 5. Driving Times and Costs
+The worker-weighted one-way rideshare fare is $59 to SFO, $56 to OAK and $44 to SJC before surge, and 36% of SFO's workers would cross a toll bridge. Transit money is $4–7, and the cheapest trips are the ones almost nobody can take: the all-nighter bus services at $2.50–2.85 before 3AM, $11.60–13.45 once the first BART and Caltrain services of the day depart.
 
-We used OSMnx and Dijkstra's algorithm to calculate the fastest free-flow driving routes from census tract centroids to each airport.
+Taking into consideration the cost of time has a significant impact on our analysis. On the same tracts, at $20 an hour, a one-way transit trip costs $41–46, compared to $45–60 by rideshare and $10–14 by own car; at half of median income, transit's long trips make it $64–75, noticeably more than a rideshare at $50–64. Transit beats a rideshare all-in in 90% of tracts at $20 an hour and 53% at half income. In burden terms, a year of rideshare commuting is 129–186% of earnings in the lowest LODES band and 49–66% in the top; transit is 14–24% and 5–9%, own car 12–25% and 4–8%. Against tract median income, rideshare is 15–25%, so the tract denominator understates the burden on exactly the workers without a car.
 
-We calculated driving distances, travel times, and applicable bridge tolls.
+<div class="panel" markdown="1">
+**Map C: Where transit beats rideshare.** ([open in a new tab ↗](outputs/maps/generalized_cost.html){: target="_blank" rel="noopener"}) Colors signify transit's generalized cost minus rideshare's. It is blue where transit is cheaper once its time is priced, orange where the rideshare is, and gray where no 3-hour trip exists. Height signifies workers, as it did in Map A. Flipping the value of time to half of income shows the orange spreading out from the airports. Fixed $20 classes, not quantiles, so both pages share one legend. Hover for every mode's fare, minutes, cost and burden.
 
-Employee parking costs are excluded from the baseline analysis because some airport workers receive employer-provided parking, and parking arrangements vary by employer.
+<iframe src="outputs/maps/generalized_cost.html"></iframe>
+</div>
 
-### 6. Rideshare Fares
+## 5. Research Limitations, Future Work {#limitations}
 
-We routed the fastest free-flow drive from each tract centroid to each terminal and recorded miles, minutes, and any bridge toll charged in the tolled direction. Airport drop-off fees are $6.00 at SFO, $3.70 at OAK, and $4.00 at SJC.
+Much of the following points have been discussed above, but are summarized cohesively here as a further word of caution.
+- Our project does not fully consider accessibility. A tract that "makes" a 6AM shift may do so by one bus line and a two-hour trip. Similarly, shift ends are not analyzed or modeled.
+- Our worker data is incomplete; since LODES misses contractors and has no shift times, the start times are ones we chose. Data from employee rosters or Clipper tap-in/out times at airport stations would fix this, but we had neither.
+- We only analyzed transit schedules on two days, from one centroid per tract, ending at the airport stop; because of this, unexpected delays or the possibility of missed connections weren't taken into account. Furthermore, other travel times from methods such as SFO's AirTrain and the Oakland Airport Connector are not counted. 
+- Estimates for driving costs are floors. Drive times are free-flow except where scaled, parking costs are omitted, and the fare regression is fit to a sample that we collected, so the level may differ while the distance slope should hold.
+- Income is the tract's, not the worker's, in the generalized cost and Map C. The Equity Priority Communities split from our proposal was not incorporated into our work.
+- **Future work:** incorporating observed vehicle positions, a latest-departure measure for shift ends, quotes collected at a wider collection of hours and days, and employer records of where contractors work. Perhaps more of an emphasis on travelers and tourists, where they come from and where they need to go.
 
-The reported fare comes from a rideshare regression that incorporates both Uber and Lyft. Lyft's two published rate regions, Santa Clara and the rest of the Bay, set the per-mile structure. The regression is fit to 119 upfront quotes, collected for the same weekday morning window as the transit and drive times. The sample is 40 tracts per airport, four from each distance decile, drawn in proportion to the number of that airport's workers living there. One sampled tract, on a trail in Dougherty Valley, had no quote and is filled in by the fit.
+## 6. AI Disclosure {#ai}
 
-![Quote sample](outputs/quote_sample_map.png)
+Large language models were used sparingly to assist with data cleaning and processing, with careful supervision and review at every important stage of the project. Additionally, artificial intelligence was used to automate the process of collecting rideshare estimates at different times and days of the week, inputting origin and destination locations into an open Uber or Lyft tab and writing the observed cost into a dataset. As per CP101 class guidelines, we made sure to understand every line of code that artificial intelligence wrote for us.
 
-*The 120 tracts in the rideshare quote sample. One SJC tract is still open because the pickup would not snap.*
+## 7. Reproducibility {#reproducibility}
 
-The rideshare regression is fit to the quoted price after subtracting the airport fee and the toll. Those two charges are added back after the prediction, so their coefficients are not estimated. Free-flow minutes are left out because they correlate 0.99 with miles. Santa Clara origins get their own per-mile rate, matching Lyft's two rate regions.
-
-Outside Santa Clara the fit is about $1.60 per mile, from an Oakland intercept of about $19. Santa Clara origins start about $12 higher and rise about $1.25 per mile. San Jose trips are about $16 lower than Oakland trips of the same length. San Francisco is not distinguishable from Oakland once miles are accounted for. The model explains 85% of the variation in the 119 quotes (adjusted R² 0.84) and misses a quote by $9 on average.
-
-![Quoted price minus fitted fare](outputs/fare_model_residuals.png)
-
-*Rideshare quotes follow miles, with an average miss of $9. Airport fee and toll are added back after the regression. The largest misses are Marin pickups, above the line.*
-
-### 7. Public Transit Fares
-
-For each airport, we selected the ten census tracts with the largest airport worker populations among those with available transit during the 7–8 AM departure window.
-
-We assigned published adult Clipper fares from the local transit agencies serving each airport to construct a simplified local-bus fare scenario.
-
-These fares are not calculated from individual transit itineraries.
-
----
-
-## Results
-
-### Where Airport Workers Live
-
-Oakland and San Jose airport workers tend to live relatively close to their respective airports, while San Francisco airport workers are more geographically dispersed.
-
-| Airport | Main Residential Counties |
-|---|---|
-| OAK | Alameda County (54%) |
-| SJC | Santa Clara County (66%) |
-| SFO | San Mateo (35%), San Francisco (20%), Alameda (20%) |
-
-The proportion of workers in the lowest monthly earnings band ($1,250 or less) also varies across airports.
-
-| Airport | Workers Earning $1,250 or Less per Month |
-|---|---:|
-| SFO | 6% |
-| OAK | 9% |
-| SJC | 12% |
-
----
-
-### Early Morning Transit Feasibility
-
-Public transportation coverage is substantially weaker during early morning hours.
-
-| Airport | Tracts Reaching Airport by 4 AM | Workers Reaching Airport by 4 AM |
-|---|---:|---:|
-| SFO | 18% | 38% |
-| OAK | 13% | 28% |
-| SJC | 2% | 3% |
-
-![Earliest transit arrival by home tract](outputs/midterm_submission/earliest_arrival_map.png)
-
-*Figure 1. Earliest modeled transit arrival by residential census tract.*
-
-San Jose has particularly limited early morning transit feasibility, with only 3% of modeled workers able to arrive by 4 AM.
-
-By 8 AM on weekdays, approximately 87–88% of modeled workers can reach their respective airports. On Sundays, this percentage decreases to approximately 62–64%.
-
-![Share of airport workers reachable by transit](outputs/midterm_submission/reach_by_hour.png)
-
-*Figure 2. Share of airport workers reachable by public transit across the modeled hours.*
-
-Weekday and Sunday coverage differ relatively little before 6 AM, but the difference becomes much larger later in the morning.
-
-These results demonstrate the importance of transit operating hours for airport employees.
-
----
-
-### Transit Compared to Driving
-
-Public transportation generally requires substantially more travel time than driving.
-
-For departures between 4 AM and 5 AM:
-
-- Median tract-level transit travel times range from 111 to 121 minutes.
-- Median free-flow driving times range from 33 to 42 minutes.
-- Transit takes approximately three to four times as long as driving.
-- Approximately 30–37% of tracts have no modeled transit trip within three hours.
-
-![Transit vs. driving time](outputs/midterm_submission/transit_vs_drive.png)
-
-*Figure 3. Comparison of public transit and free-flow driving travel times.*
-
-For departures between 7 AM and 8 AM:
-
-| Airport | Workers Within 60 Minutes by Transit |
-|---|---:|
-| SFO | 45% |
-| OAK | 33% |
-| SJC | 25% |
-
-Approximately 60% of modeled workers at each airport can reach their destination within 90 minutes during this departure window.
-
-Even when public transportation is available, long travel times may make it an impractical option for some workers.
-
----
-
-### Rideshare Costs
-
-The predicted rideshare fare is what a worker would pay for a one-way trip from the home tract to the terminal, including the airport fee and any toll.
-
-| Airport | Workers | Median one-way fare | Round trip above a low-wage day |
-|---|---:|---:|---:|
-| SFO | 11,646 | $45 | 92% |
-| OAK | 3,067 | $53 | 98% |
-| SJC | 3,917 | $33 | 70% |
-
-The medians are weighted by 2023 LODES workers. A low-wage day is the bottom earnings band, $1,250 a month spread over 260 work days, about $58. A round trip costs more than that day when the one-way fare is above about $29. Worker-weighted means are higher than the medians, at $59 for SFO, $57 for OAK, and $46 for SJC, because long trips pull the average up.
-
-![Share of workers by one-way fare](outputs/worker_fare_distribution.png)
-
-*Figure 4. Share of each airport's workers by the one-way rideshare fare from their home tract.*
-
-About 36% of SFO workers would cross a toll bridge. Almost no OAK or SJC workers would.
-
-Across tracts, the median predicted fare is $77 to SFO, $72 to OAK, and $75 to SJC. A fare under $40 reaches about 10 miles from OAK and SFO, and about 20 miles from SJC. Napa and Sonoma tract medians are over $100.
-
-![Predicted fare by tract](outputs/fare_maps.png)
-
-*Figure 5. One-way rideshare fare from each tract centroid to the terminal. The star is the terminal.*
-
-Workers who live next to their own airport average about $30 to $40 one way. Workers in Solano, Napa, and Sonoma average about $100 to $170.
-
-![Mean fare by home county](outputs/fare_components_by_county.png)
-
-*Figure 6. Worker-weighted mean predicted rideshare fare by home county.*
-
-The fitted fare rises about $1.60 a mile. Santa Clara origins are fit at about $1.25 a mile, with a higher starting fare. The 119 quotes scatter around that line.
-
-![Fare against distance](outputs/fare_vs_distance.png)
-
-*Figure 7. Predicted rideshare fare against route distance. Crosses are the collected quotes.*
-
-On trips of 10 miles or less, the airport fee and toll together are about 14% of the predicted fare. On trips of 40 miles or more, they are about 5%.
-
----
-
-### Public Transit Fares
-
-Under our simplified local-bus fare scenario:
-
-| Airport | Transit Agency | One-Way Fare | Round-Trip Fare | Monthly Cost |
-|---|---|---:|---:|---:|
-| SFO | SamTrans | $2.05 | $4.10 | $90.20 |
-| OAK | AC Transit | $2.75 | $5.50 | $121.00 |
-| SJC | VTA | $2.50 | $5.00 | $110.00 |
-
-Monthly costs assume 22 working days per month and equal outbound and return fares.
-
-The following table compares that local-bus fare with the worker-weighted median from the rideshare regression.
-
-| Airport | Local Bus Fare Scenario | Median rideshare fare |
-|---|---:|---:|
-| SFO | $2.05 | $45 |
-| OAK | $2.75 | $53 |
-| SJC | $2.50 | $33 |
-
-These figures illustrate the potential monetary advantage of public transportation. However, the local-bus fares are scenario inputs and do not necessarily represent the actual fares or available itineraries for individual workers.
-
-Although public transportation can be considerably less expensive than a rideshare trip, its affordability is only useful when workers can reach their airport in time.
-
-**Fare Sources:**
-
-- [AC Transit](https://www.actransit.org/fares)
-- [SamTrans](https://www.samtrans.com/fares)
-- [VTA](https://www.vta.org/go/fares)
-
----
-
-## Discussion
-
-Our findings highlight a trade-off between commuting time, transportation availability, and monetary cost.
-
-Public transportation offers relatively inexpensive commuting options under the local-bus fare scenario. However, limited early morning service prevents many modeled airport workers from reaching their workplaces on time.
-
-Driving offers shorter modeled travel times. For workers without a car, the predicted rideshare round trip costs more than a day of pay in the lowest earnings band for 92% of SFO workers, 98% of OAK workers, and 70% of SJC workers.
-
-The differences between weekday and Sunday coverage also demonstrate the importance of considering operating schedules when evaluating transportation feasibility.
-
-These findings suggest that transportation challenges for airport workers cannot be understood solely through geographic distance. Transit operating hours, service frequency, and financial costs must also be considered.
-
----
-
-## Limitations
-
-- LODES employment data does not capture the entire airport workforce.
-- Actual employee shift times are unavailable, so hypothetical shift start times are used.
-- Transit schedules are evaluated on one Wednesday and one Sunday and may not reflect other weekdays, weekends, or holidays.
-- Population-weighted census tract centroids approximate residential locations rather than individual addresses.
-- Transit feasibility assumes that workers can depart as early as 2 AM.
-- Driving times assume free-flow traffic and do not account for congestion.
-- Employee parking costs are excluded, potentially underestimating driving expenses for workers who pay for parking.
-- Rideshare fares come from a regression fit to 119 upfront quotes, collected for the same weekday morning as the transit and drive times. The model incorporates Uber and Lyft. The linear miles fit misses Marin pickups by the most, and one sampled tract had no quote.
-- Public transit fares represent a simplified local-bus scenario rather than itinerary-specific costs.
-- The selected fare-sample tracts are not necessarily representative of the entire airport workforce.
-- Our study focuses on transportation feasibility to specific destinations rather than broader accessibility.
-
----
-
-## Conclusion
-
-Public transportation feasibility for Bay Area airport workers varies substantially by airport, departure time, and day of the week.
-
-Early morning workers face particularly limited transportation options, with San Jose experiencing the weakest modeled coverage for 4 AM shifts.
-
-While local public transportation fares are relatively inexpensive, limited service and long travel times can make transit impractical. The rideshare alternative costs most workers more than a low-wage day for the round trip, and workers in Solano, Napa, and Sonoma average about $100 to $170 one way.
-
-Our findings suggest that improving early morning and weekend transit service could benefit airport workers who depend on public transportation.
-
----
-
-## Code and Data
-
-Our analysis is available through the following notebooks and datasets.
-
-### Notebooks
-
-- [Data Processing Notebook](https://github.com/aditchintamaneni/AirportTransitFeasibility/blob/main/data_processing.ipynb)
-- [Visualizations Notebook](https://github.com/aditchintamaneni/AirportTransitFeasibility/blob/main/visualizations.ipynb)
-- [Rideshare Fare Model](fare_model.ipynb)
-- [Rideshare Fare Figures](fare_visualizations.ipynb)
-
-### Processed Data
-
-- [Airport Worker Data](data/processed/airport_workers_by_tract.csv)
-- [Transit Earliest Arrival](data/processed/transit_earliest_arrival.csv)
-- [Transit Travel Times](data/processed/transit_trip_times.csv)
-- [Driving Times](data/processed/drive_times.csv)
-- [Transit vs. Driving](data/processed/transit_vs_drive.csv)
-- [Rideshare Quotes](data/processed/fare_quotes.csv)
-- [Predicted Rideshare Fares](data/processed/tract_airport_fares.csv)
-- [Data Cleaning Log](outputs/cleaning_log.csv)
-
-### Original Data Sources
-
-- [U.S. Census TIGER/Line Shapefiles](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html)
-- [LODES Employment Data](https://lehd.ces.census.gov/data/)
-- [511 Regional Transit Data](https://511.org/open-data/transit)
-- [OpenStreetMap](https://www.openstreetmap.org/)
-- [Geofabrik OpenStreetMap Downloads](https://download.geofabrik.de/)
-
----
-
-[View the full GitHub repository](https://github.com/aditchintamaneni/AirportTransitFeasibility)
+`src/` holds one module per step (`config.py` for paths, CRS and the cleaning log; `lodes.py`, `spatial.py`, `transit.py`, `transit_fares.py`, `network.py`, `fares.py`, `cost.py`). `data_processing.ipynb` makes every table in `data/processed`; `visualizations.ipynb` makes every figure in `outputs` and every map in `outputs/maps`; `main.ipynb` runs both. `pip install -r requirements.txt` (pinned versions), set `KEY_511` and `CENSUS_API_KEY` (both free), then run `main.ipynb`. Raw data downloads itself except the Geofabrik Northern California extract (`data/raw/norcal-latest.osm.pbf`) and the 830 MB drive graph (`git lfs pull`). The README lists every raw source with its URL and every processed file with what it holds; all paths are relative to the repository root.
