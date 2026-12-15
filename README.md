@@ -2,6 +2,10 @@
 
 Can Bay Area airport workers get to SFO, OAK and SJC by transit in time for early shifts, and what does the alternative cost?
 
+CP101 Fall 2026, Track B, Group 21. Adit Chintamaneni, Matthew Lee, Brandon Rush, Matthew Takagi.
+
+Report site: https://aditchintamaneni.github.io/AirportTransitFeasibility/
+
 ## How to run our analysis
 
 All of the processed data is in `data/processed`, so the figures notebook (`visualizations.ipynb`) runs on its own:
